@@ -1,0 +1,316 @@
+---
+description: FairyGUI Editor XML full reference for AI — package/component/gears/transitions + Godot fairygui module support matrix
+globs: "**/UIProject/**/*.xml,**/assets/**/*.xml,**/*package.xml,**/UIProject/settings/*.json"
+alwaysApply: false
+---
+
+# FairyGUI XML UI Configuration (Full Index)
+
+Generate **FairyGUI Editor 5.x XML** (not Godot `.tscn`). Validate against `modules/fairygui/examples/UIProject/assets/`.
+
+**Legend (Godot `fairygui` module runtime):**
+- ✅ Supported in this module
+- ⚠️ Partial / needs extra build flag or code registration
+- ❌ Not implemented (editor XML may exist; runtime will fail or no-op)
+
+Spell **`extention`** (FairyGUI official typo), not `extension`.
+
+---
+
+## 1. File types
+
+| File | Root | Purpose |
+|------|------|---------|
+| `package.xml` | `<packageDescription>` | Resource registry, publish name |
+| Component `*.xml` | `<component>` | UI panels, widgets, list items |
+| `settings/*.json` | JSON | Editor project defaults (scrollbars, fonts) |
+
+Always: `<?xml version="1.0" encoding="utf-8"?>`.
+
+---
+
+## 2. package.xml — `<resources>` index
+
+| XML tag | PackageItemType | Runtime | Notes |
+|---------|-----------------|---------|-------|
+| `<image>` | IMAGE | ✅ | `scale="9grid"` + `scale9grid="l,t,w,h"`; `scale="tile"`; `atlas="alone"`; `duplicatePadding="true"` |
+| `<component>` | COMPONENT | ✅ | `exported="true"` for `UIPackage.createObject` |
+| `<font>` | FONT | ✅ | BMFont `.fnt`; optional `texture="id"` for atlas png |
+| `<sound>` | SOUND | ✅ | Referenced as `ui://pkgId+soundId` |
+| `<movieclip>` | MOVIECLIP | ✅ | `.jta` sequence; used in displayList as `<jta>` |
+| `<atlas>` | ATLAS | ✅ | Internal atlas entry (auto from publish) |
+| `<swf>` | SWF | ❌ | Registered in package; **no** `ObjectType::SWF` factory |
+| `<misc>` | MISC | ⚠️ | Opaque file; usage depends on content |
+| `<spine>` / spine asset | SPINE | ⚠️ | Needs `module_spine_godot_enabled=yes`; via `GLoader3D` |
+| `<dragonbones>` | DRAGONBONES | ❌ | Parsed in package; **no** runtime loader |
+
+**Package attrs:** `id` (8-char hex), `jpegQuality`, `compressPNG`.
+
+**Publish block:**
+```xml
+<publish name="Basics">
+  <atlas name="Default" index="0"/>
+</publish>
+```
+- `publish name` = runtime package name in `UIPackage.addPackage("res://.../Basics")`
+- URL form: `ui://{packageId}{resourceId}` (concatenated, no slash)
+
+**Branch:** If branch export enabled, component names get branch prefix (e.g. `7iys1/Menu`).
+
+---
+
+## 3. Component root `<component>` attributes
+
+| Attribute | Example | Godot |
+|-----------|---------|-------|
+| `size` | `1136,640` | ✅ Design resolution |
+| `overflow` | `hidden`, `scroll` | ✅ |
+| `scroll` | `horizontal`, `vertical`, `both` | ✅ ScrollPane on component |
+| `scrollBar` | `hidden`, `default` | ✅ |
+| `scrollBarFlags` | `648`, `4`, `128` | ✅ Bit flags |
+| `extention` | `Button`, `Slider`… | ✅ See §5 |
+| `hitTest` | `n36_qz1h` | ✅ Polygon/child shape hit (see HitTest demo) |
+| `initName` | `frame` | ✅ Window frame alias |
+| `bgColor` | `#3f3f3f` | ✅ |
+| `idnum` | `3` | ✅ Internal extension id (editor) |
+| `mask` | (child id) | ⚠️ Verify in target component |
+| `pivot`, `anchor` | `0.5,0.5` | ✅ On children mainly |
+
+**Structure order:**
+```xml
+<component ...>
+  <controller .../>          <!-- 0..n -->
+  <displayList>...</displayList>
+  <Button .../>              <!-- extension config, if extention set -->
+  <transition .../>          <!-- 0..n -->
+</component>
+```
+
+---
+
+## 4. displayList — object tags
+
+| XML tag | ObjectType | Godot class | Common attrs |
+|---------|------------|-------------|--------------|
+| `<image>` | IMAGE | GImage | `src`, `xy`, `size`, `color`, `flip`, `fillMethod`, `fillOrigin`, `fillAmount` |
+| `<text>` | TEXT / INPUTTEXT | GTextField / GTextInput | `input="true"`, `prompt`, `font`, `fontSize`, `color`, `align`, `vAlign`, `autoSize`, `ubb`, `strokeColor`, `shadowOffset`, `singleLine`, `text` |
+| `<richtext>` | RICHTEXT | GRichTextField | `ubb="true"`, html subset, `<a href='event:xx'>` links |
+| `<graph>` | GRAPH | GGraph | `type="rect|ellipse|polygon"`, `fillColor`, `lineColor`, `lineSize`, `points`, `corner` |
+| `<loader>` | LOADER | GLoader | `url`, `align`, `vAlign`, `fill`, `shrinkOnly`, `autoSize` |
+| `<jta>` | MOVIECLIP | GMovieClip | `src`, `frame`, `playing`, `color`, `grayed` (**not** `<movieclip>` in displayList) |
+| `<list>` | LIST / TREE | GList / GTree | See §8 |
+| `<group>` | GROUP | GGroup | `advanced="true"`, layout attrs |
+| `<component>` | COMPONENT+ext | GButton, etc. | `src`, `name`, nested `<Button title=""/>` |
+
+**Shared child attrs:** `id`, `name`, `xy`, `size`, `scale`, `rotation`, `alpha`, `visible`, `touchable`, `grayed`, `pivot`, `anchor`, `blend`, `filter`, `locked`, `group`.
+
+**Relations on any child:**
+```xml
+<relation target="" sidePair="width-width,height-height"/>
+<relation target="n1" sidePair="right-right"/>
+```
+`target=""` = parent. Common pairs: `width-width`, `height-height`, `center-center`, `middle-middle`, `left-left`, `right-right`, `top-top`, `bottom-bottom`.
+
+---
+
+## 5. extention types + extension child tags
+
+| extention | Extension XML | Required displayList parts | Godot |
+|-----------|---------------|----------------------------|-------|
+| `Button` | `<Button title="" icon="" mode="Radio|Check" downEffect="dark" downEffectValue="0.8"/>` | `button` controller + skins; **`title` after backgrounds** | ✅ |
+| `Label` | `<Label title="" icon=""/>` | Often `initName="frame"` for windows | ✅ |
+| `ProgressBar` | `<ProgressBar value="" max=""/>` | Image named **`bar`** for fill | ✅ |
+| `Slider` | `<Slider value="" max=""/>` | Images `bar` + component **`grip`** | ✅ |
+| `ScrollBar` | `<ScrollBar/>` | `bar`, `arrow1`, `arrow2`, `grip` | ✅ |
+| `ComboBox` | `<ComboBox dropdown="ui://..." visibleItemCount="5">` + `<item title=""/>` | Dropdown popup component with inner list | ✅ |
+| `Component` | (none) | Plain container | ✅ |
+| `Loader3D` / Spine | (loader attrs) | Spine skeleton in package | ⚠️ `GLoader3D` + spine module |
+
+**Standard Button controller (always use for skins):**
+```xml
+<controller name="button" pages="0,up,1,down,2,over,3,selectedOver" selected="0"/>
+```
+`selected` = editor preview only; runtime sets pages via interaction.
+
+---
+
+## 6. Gear index (controller-driven)
+
+| XML tag | Gear index | Purpose | Godot |
+|---------|------------|---------|-------|
+| `<gearDisplay>` | 0 | Show on `pages` | ✅ |
+| `<gearXY>` | 1 | Position per page; `tween="true"` | ✅ |
+| `<gearSize>` | 2 | Size per page | ✅ |
+| `<gearLook>` | 3 | Alpha/rotation/grayed; values `a,rot,gray,visible` | ✅ |
+| `<gearColor>` | 4 | Text/icon color | ✅ |
+| `<gearAnimation>` | 5 | MovieClip frame/playing | ✅ |
+| `<gearText>` | 6 | Text content per page | ✅ |
+| `<gearIcon>` | 7 | Icon URL per page | ✅ |
+| `<gearDisplay2>` | 8 | Conditional display (advanced) | ✅ |
+| `<gearFontSize>` | 9 | Font size per page | ✅ |
+
+**Patterns:**
+```xml
+<gearDisplay controller="button" pages="1,2,3"/>
+<gearXY controller="c1" pages="0,1" values="86,100|1159,100" tween="true"/>
+<gearColor controller="button" pages="0,1,2,3" values="-|#ffffff|#ffffff|#ffffff" default="#000000"/>
+<gearIcon controller="expanded" pages="1" values="ui://pkgId+resId" default="ui://pkgId+other"/>
+<gearText controller="c1" pages="0,1,2" values="Pull down|Release|Loading"/>
+<gearLook controller="c1" pages="0" values="1,180,0,1" default="1,0,0,1"/>
+```
+Popup/menu items: always set explicit `gearColor` per button page; avoid relying on preview `selected`.
+
+---
+
+## 7. Controller `<controller>` attributes
+
+```xml
+<controller name="c1" pages="0,,1," selected="0"/>
+<controller name="button" pages="0,up,1,down,2,over,3,selectedOver" selected="0"/>
+<controller name="checked" pages="0,,1,,2," selected="0"/>
+```
+
+| Attr | Meaning |
+|------|---------|
+| `name` | Used by gears & code `getController("c1")` |
+| `pages` | `index,label,index,label,...` — label may be empty |
+| `selected` | **Editor preview only** |
+
+---
+
+## 8. List / Tree `<list>` attributes
+
+| Attribute | Values | Godot |
+|-----------|--------|-------|
+| `layout` | `single_column`, `single_row`, `flow_hz`, `flow_vt`, `pagination` | ✅ |
+| `overflow` | `scroll`, `hidden`, `visible` | ✅ |
+| `defaultItem` | `ui://pkgId+itemComponentId` | ✅ |
+| `autoItemSize` | `true`/`false` | ✅ |
+| `align` / `vAlign` | `left`, `center`, `right` / `top`, `middle`, `bottom` | ✅ |
+| `lineGap`, `colGap` | pixels | ✅ |
+| `lineCount`, `colCount` | fixed grid | ✅ |
+| `margin` | `top,bottom,left,right` | ✅ |
+| `clipSoftness` | `0,20` | ✅ |
+| `scrollBarFlags` | bitmask | ✅ |
+| `treeView` | `true` | ✅ GTree |
+| `indent` | px | ✅ |
+| `clickToExpand` | `0`/`1` | ✅ |
+| `selectionMode` | `single`, `multiple`, `none`, `multipleSingleClick` | ✅ |
+| `ptrRes` | `headerUrl,footerUrl` | ⚠️ PullToRefresh demo; verify target build |
+
+Tree item template: `extention="Button"` + controllers `expanded`, `leaf` + `gearIcon` on folder icon.
+
+---
+
+## 9. Transition `<transition>` / `<item>`
+
+```xml
+<transition name="t0" autoPlay="true" autoPlayRepeat="-1">
+  <item time="0" type="XY" target="n3" tween="true"
+        startValue="-,-398" endValue="-,88" duration="12" ease="Back.Out"/>
+</transition>
+```
+
+| type | Godot TransitionActionType | Notes |
+|------|---------------------------|-------|
+| `XY` | XY | Optional `path="..."` for curve (PathDemo) |
+| `Size` | Size | |
+| `Scale` | Scale | |
+| `Pivot` | Pivot | |
+| `Alpha` | Alpha | |
+| `Rotation` | Rotation | |
+| `Color` | Color | |
+| `Animation` | Animation | MovieClip frames |
+| `Visible` | Visible | `value="true"` |
+| `Sound` | Sound | `value="ui://pkgId+soundId"` |
+| `Transition` | Transition | Nested transition name |
+| `Shake` | Shake | |
+| `ColorFilter` | ColorFilter | `startValue="brightness,contrast,saturation,hue"` |
+| `Skew` | Skew | |
+| `Text` | Text | |
+| `Icon` | Icon | |
+
+**Item attrs:** `time`, `duration`, `ease` (e.g. `Linear`, `Back.Out`, `Quad.Out`), `repeat`, `yoyo`, `label`.
+
+---
+
+## 10. ScrollPane (component-level scroll)
+
+On component root or list item:
+```xml
+<component overflow="scroll" scroll="horizontal" scrollBarFlags="648" scrollBar="hidden" ...>
+```
+
+Runtime scroll bars default from **`UIProject/settings/Common.json`** → register in code:
+```gdscript
+UIConfigHelper.getInstance().verticalScrollBar = "ui://Basics/ScrollBar_VT"
+UIConfigHelper.getInstance().horizontalScrollBar = "ui://Basics/ScrollBar_HZ"
+```
+Package must export scrollbar components (`Basics/scrollbars/` in demo).
+
+---
+
+## 11. settings/*.json (editor project, not in .fui binary)
+
+| File | Purpose |
+|------|---------|
+| `Common.json` | Default font, `scrollBars.horizontal/vertical` URLs, colors |
+| `Publish.json` | Export/compress options |
+| `Adaptation.json` | Screen adaptation |
+| `i18n.json` | Localization |
+| `CustomProperties.json` | Custom component props |
+
+Changing scroll bar defaults requires **code** `UIConfig` registration; not auto-loaded from JSON at runtime.
+
+---
+
+## 12. Naming conventions (this repo)
+
+| Pattern | Example |
+|---------|---------|
+| Demo entry buttons | `btn_Window`, `btn_Text` |
+| Demo panels | `Demo_{Feature}.xml` in package root, `exported="true"` |
+| Reusable widgets | `/components/`, `/scrollbars/`, `/popupmenu/` |
+| Logic groups | `name="btns"` |
+| Window frame | `WindowFrame.xml`, `initName="frame"`, child `name="frame"` |
+| Progress fill | image `name="bar"` |
+| Slider grip | component `name="grip"` |
+
+---
+
+## 13. Godot runtime workflow
+
+1. Edit XML in FairyGUI Editor → Publish → `.fui` + atlases
+2. Copy to `res://Resources/UI/{PackageName}/`
+3. Export filters: `*.fui`, `Resources/UI/*`, `*.ttf`, `Resources/fonts/*`
+4. Exclude: `gen/godot/*`, `*.cs`
+
+```gdscript
+UIPackage.addPackage("res://Resources/UI/Basics")
+var view = UIPackage.createObject("Basics", "Main")  # publish name + xml basename
+GRoot.getInstance().addChild(view)
+view.getChild("btn_Window").onClick.add(func(): ...)
+```
+
+Cross-package URL: `ui://9leh0eyfhixt1j` or `UIPackage.getItemURL("Basics", "Button10")`.
+
+---
+
+## 14. AI generation checklist
+
+**Do**
+- Register every `src` resource in `package.xml` first
+- Use `exported="true"` on runtime-instantiated components
+- Escape XML entities (`&lt;`, `&amp;`, `&#xA;` for newline)
+- Put `title` text **after** button background images
+- Use `<jta>` (not `<movieclip>`) for movieclips in displayList
+- Match `extention` with closing extension tag (`<Button/>`, `<Slider/>`, …)
+
+**Don't**
+- Hand-edit `.fui` binary
+- Use Godot `.tscn` format
+- Rely on controller `selected` for runtime initial state
+- Use `ObjectType::SWF` / DragonBones expecting Godot support
+- Assume `settings/Common.json` scroll URLs apply without `UIConfig` code
+
+**When unsure:** copy a working fragment from `examples/UIProject/assets/{Basics,Bag,VirtualList,Transition,...}/`.
