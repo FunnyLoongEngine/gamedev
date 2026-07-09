@@ -1,0 +1,38 @@
+---
+description: Project framework architecture — Godot engine, FairyGUI UI, GodotJS/TypeScript, client/server code layout
+globs: "script/**/*.ts,script/**/*.js,script/**/*.gd"
+alwaysApply: true
+---
+
+# Project Framework Overview
+
+## Engine & Tech Stack
+
+- **Engine:** Godot
+- **UI:** FairyGUI
+- **Script:** GodotJS (TypeScript)
+- **Language:** TypeScript
+
+## Directory Structure
+
+```
+script/
+├── Fundation/                  # Client framework code
+│   ├── UI/                     # Vue-related reactive UI development
+│   ├── Godot/ or Cocos/        # Engine-specific adapters
+│   └── Manager/                # Framework-provided Managers
+├── Shared/                     # Shared client/server code
+│   ├── Fundation/              # Shared framework — serializable GamePlay framework for battle logic layer
+│   ├── GameScript/             # Shared business logic
+│   └── ...                     # Other shared directories
+└── (other directories)         # Client business code
+```
+
+## Code Rules
+
+1. **GamePlay** (in `script/Shared/Fundation`) uses serializable constructs — keep data and logic serialization-friendly for the battle logic layer.
+2. **UI** code (`script/Fundation/UI/`) uses Vue reactive patterns — prefer reactive data binding and component-based UI updates.
+3. **Engine adapters** go under `script/Fundation/Godot/` or `script/Fundation/Cocos/` — isolate engine-specific logic behind interfaces.
+4. **Manager** singletons live in `script/Fundation/Manager/`.
+5. **Shared code** (`script/Shared/`) must work on both client and server — avoid engine-specific or DOM-specific APIs.
+6. **Business code** outside `script/Fundation/` and `script/Shared/` is client-only.
